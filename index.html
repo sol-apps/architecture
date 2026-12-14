@@ -307,7 +307,7 @@ const NODES = [
   { id:"app-template", zone:"forge", u:10.8, v:1.4, w:1.7, d:1.4, h:1.2, label:"APP-TEMPLATE", badge:"T",
     what:"What every app repo is generated from, including the three identity files: <code>pb-auth.js</code>, <code>pb_hooks/identity.pb.js</code> and the identity migration.",
     how:"A real Forgejo repo marked as a template, no longer a mirror of GitHub's. deployd ships its own trusted copy of the identity files and compares every PocketBase-backed deploy against it, byte for byte.",
-    risk:"Template bugs replicate into every new app. Keeping it in step with GitHub's copy is still by hand: <code>greenlight-app-template</code> publishes only to GitHub." },
+    risk:"Template bugs replicate into every new app. Every copy is generated from platform's one source: <code>greenlight-app-template --forgejo</code> publishes to both forges, but only when Sol runs it." },
   { id:"bot", zone:"forge", u:13.8, v:3.0, w:1.5, d:1.3, h:1.4, label:"GREENLIGHT-BOT", badge:"BOT",
     what:"The Forgejo account the agent works as. It opens and updates its own pull request; that is all it can do.",
     how:"Not a member of anything, and no permission on any repo. Forgejo lets any reader of a public repo open a pull request by AGit push. Its token has <code>write:repository</code> scope only because Forgejo refuses every push, AGit included, to a read-scoped token; the scope is a ceiling over an account that has nothing under it.",
@@ -344,7 +344,7 @@ const NODES = [
     risk:"The only process listening on the public internet. Everything behind it assumes Caddy is the sole entry point, which is enforced by the loopback binding, not by policy." },
   { id:"greenlight-app", zone:"prod", u:0.0, v:10.2, w:2.2, d:1.7, h:2.4, label:"WIZARD", badge:"GL",
     what:"The build wizard and the shelf at <code>build.greenlit.page</code>. Its server hooks start agent sessions, ask gl-provisiond for a repo, and stream progress and the evaluator's report back to the builder.",
-    how:"Just another jailed PocketBase app on this box, with no special access. Its source is the private <code>greenlight</code> repo on GitHub. <code>GL_FORGE=forgejo</code> selects this path; <code>GL_FORGE=github</code> is the rollback.",
+    how:"Just another jailed PocketBase app on this box, with no special access. Its source is the private <code>greenlight</code> repo on GitHub. It builds on Forgejo only: the GitHub path it kept as a rollback was retired on 2026-12-13.",
     risk:"It holds no Forgejo token at all, and no identity credential. Its strongest secret, <code>GL_PROVISIOND_SECRET</code>, can create an empty protected repo. A full compromise can burn agent money and open pull requests nobody approves." },
   { id:"keycloak", zone:"prod", u:-4.0, v:11.6, w:1.9, d:1.6, h:1.8, label:"KEYCLOAK", badge:"ID",
     what:"One login for the platform at <code>id.greenlit.page</code>: realm <code>greenlight</code>, local users. Apps are ordinary OIDC clients of it.",
@@ -387,7 +387,7 @@ const NODES = [
 
   /* ---- laptop ---- */
   { id:"platform-cli", zone:"laptop", u:-15.4, v:21.4, w:1.9, d:1.5, h:1.6, label:"PLATFORM CLI", badge:"$",
-    what:"The control plane: <code>pb-provision</code>, <code>pb-backups</code>, <code>greenlight-backfill</code>, <code>projects-sync</code>, <code>pb-schema</code> (inspection only).",
+    what:"The control plane: <code>pb-provision</code>, <code>pb-backups</code>, <code>projects-sync</code>, <code>pb-schema</code> (inspection only).",
     how:"Bash scripts in the private <code>platform</code> repo. <code>app-lane.sh</code> is the one definition of which apps are gated; <code>projects-sync check</code> fails if any is not.",
     risk:"Sol's own apps and their tooling left Greenlight on 2026-10-12 and live in <code>sol-apps/create</code>. What stays here is the rule that tells the two apart." },
   { id:"pb-dev", zone:"laptop", u:-11.9, v:22.4, w:1.7, d:1.4, h:1.3, label:"PB-DEV", badge:"⌂",
