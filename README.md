@@ -2,16 +2,17 @@
 solhann_app: true
 slug: architecture
 title: Greenlight Architecture
-description: An inspectable map of the Greenlight pipeline on Forgejo — every box on every machine, every line labelled with the credential that authorises it.
+description: An inspectable map of Greenlight, the no-code platform for internal tools — every box on every machine, every line labelled with the credential that authorises it.
 ---
 
 # Greenlight Architecture
 
-An inspectable, isometric map of how Greenlight works since its apps moved to
-Forgejo (October 2026): three machines (laptop, dev box, prod), two forges
-(Forgejo at `git.greenlit.page` for the apps Greenlight builds, GitHub for the
-platform's own repos), and every line between them labelled with the credential
-that authorises it and coloured by how dangerous that credential is.
+An inspectable, isometric map of how Greenlight works: someone describes a tool, an
+agent builds it as a pull request, a person approves it, and merging puts it live.
+Three machines (laptop, dev box, prod), two forges (Forgejo at `git.greenlit.page` for
+the apps Greenlight builds, GitHub for the platform's own repos), the identity layer,
+connectors, and every line between them labelled with the credential that authorises
+it and coloured by how dangerous that credential is.
 
 Built for reasoning about the system, not just admiring it:
 
@@ -19,12 +20,13 @@ Built for reasoning about the system, not just admiring it:
   A selection is addressable — `#n/deployd`, `#e/e_hook` — so you can link
   someone straight to the piece you mean.
 - **Trace a flow** step by step: a new app, a change to an existing app, access
-  (grants and sign-in through Keycloak), a schema change, and how the platform's
-  own repos ship.
+  (grants and sign-in through Keycloak), connectors (an app reading someone's
+  Gmail without holding the token), a schema change, and how the platform's own
+  repos ship.
 - The one human gate — approving the pull request — is marked on the map,
   because merging IS deploying, and deployd re-verifies that approval on the
   merged commit before anything reaches prod.
-- **Hide the laptop** (button, top right) drops Sol's own machine — the
+- **Hide the laptop** (button, top right) drops the operator's machine — the
   platform CLI, the pb-dev workbench, the secret store, and the lanes into prod
   that only a person at that keyboard can use. The header counts and the
   overview change with it, and the flow that starts there is disabled rather
@@ -40,8 +42,10 @@ that data. Its sources of truth are `PIPELINE.md` and `platform/forgejo/README.m
 in the Greenlight workspace; when they change, this data should follow.
 
 This page is one of the platform's own repos, on GitHub, and ships through the
-GitHub pipeline it draws in its bottom corner. The build agent can write to this
-repo, so it is in the gated lane: a change needs a reviewed pull request, not a
-direct push.
+GitHub pipeline it draws in its bottom corner: a merge to `main` deploys it.
+
+The repo is public, so the page describes the design and leaves out what would only
+help an attacker: addresses, ports, file locations of secrets, and known weaknesses.
+Those stay in the private platform docs.
 
 **Live:** https://architecture.solhann.net

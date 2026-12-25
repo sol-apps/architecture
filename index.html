@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Greenlight architecture</title>
-<meta name="description" content="An inspectable map of the Greenlight pipeline on Forgejo: what lives on the laptop, the dev box and prod, and which credential authorises every line between them.">
+<meta name="description" content="An inspectable map of Greenlight, the no-code platform for internal tools: how a described tool becomes a reviewed, live app, and which credential authorises every line in between.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -206,15 +206,16 @@ text{ font-family:"IBM Plex Mono",ui-monospace,monospace; fill:var(--ink); user-
   <div class="cell"><span class="k">machines</span><span class="v" id="cMachines">3 — laptop · dev box · prod</span></div>
   <div class="cell"><span class="k">human gates</span><span class="v">1 — the PR review</span></div>
   <div class="cell opt"><span class="k">paths to prod</span><span class="v" id="cPaths">3 — all named below</span></div>
-  <div class="cell opt2"><span class="k">prod creds an agent branch can read</span><span class="v">0</span></div>
+  <div class="cell opt2"><span class="k">prod secrets an agent can read</span><span class="v">0</span></div>
   <div class="cell spacer"></div>
   <div class="btns">
     <button class="btn primary" data-flow="build">▶ new app</button>
     <button class="btn" data-flow="change">▶ change</button>
     <button class="btn" data-flow="access">▶ access</button>
+    <button class="btn" data-flow="connect">▶ connectors</button>
     <button class="btn" data-flow="schema">▶ schema</button>
     <button class="btn" data-flow="platform">▶ platform</button>
-    <button class="btn" id="laptopBtn" title="Hide Sol's laptop: the local control plane, the pb-secret store, and the direct lanes that only a person at that keyboard can use.">hide laptop</button>
+    <button class="btn" id="laptopBtn" title="Hide the operator's laptop: the local control plane, the secret store, and the direct lanes that only a person at that keyboard can use.">hide laptop</button>
     <button class="btn" id="resetBtn">reset</button>
   </div>
 </header>
@@ -222,7 +223,7 @@ text{ font-family:"IBM Plex Mono",ui-monospace,monospace; fill:var(--ink); user-
 <main>
   <aside id="side"></aside>
   <div id="map">
-    <svg id="world" role="img" aria-label="Isometric map of the Greenlight pipeline across the laptop, Forgejo and the trusted services on the prod box, the dev box, and the platform's GitHub repos."></svg>
+    <svg id="world" role="img" aria-label="Isometric map of the Greenlight pipeline: the people, the agent sandbox, Forgejo, the trusted services and app runtime on the prod box, the dev box, connected outside services, the platform's GitHub repos and the operator's laptop."></svg>
     <div id="tracebar"><span class="tt"></span><span class="st"></span></div>
     <div id="zoomui">
       <button class="btn" id="zin">+</button>
@@ -236,7 +237,7 @@ text{ font-family:"IBM Plex Mono",ui-monospace,monospace; fill:var(--ink); user-
       <span class="lg key"><i style="border-color:var(--blue);border-top-style:dashed"></i>scoped / jailed</span>
       <span class="lg key"><i style="border-color:var(--red);border-top-width:4px"></i>gate-altering</span>
       <span class="lg key"><i style="border-color:var(--amber);border-top-style:dotted;border-top-width:3px"></i>human action</span>
-      <span class="lg key"><i style="border-color:var(--mut);opacity:.6"></i>faded = owner's admin lanes</span>
+      <span class="lg key"><i style="border-color:var(--mut);opacity:.6"></i>faded = operator's admin lanes</span>
     </div>
   </div>
   <aside id="panel"></aside>
@@ -252,7 +253,7 @@ text{ font-family:"IBM Plex Mono",ui-monospace,monospace; fill:var(--ink); user-
    ===================================================================== */
 
 const ZONES = [
-  { id:"people",  label:"PEOPLE", sub:"three roles, one of them is the gate",
+  { id:"people",  label:"PEOPLE", sub:"three roles, and one of them is the gate",
     u0:-17.6, v0:3.0, u1:-10.2, v1:12.4 },
   { id:"sandbox", label:"AGENT SANDBOX", sub:"Anthropic-hosted, ephemeral, one container per build",
     u0:-6.6, v0:-2.0, u1:1.0, v1:3.8 },
@@ -260,148 +261,160 @@ const ZONES = [
     u0:2.8, v0:-0.6, u1:15.9, v1:11.0 },
   { id:"preview", label:"DEV BOX", sub:"preview.greenlit.page: holds nothing worth stealing",
     u0:10.2, v0:11.6, u1:15.9, v1:16.0 },
-  { id:"services", label:"PROD · TRUSTED SERVICES", sub:"loopback only: the only writer to Forgejo, and the only deployer",
-    u0:2.8, v0:18.0, u1:15.9, v1:28.2 },
+  { id:"services", label:"PROD · TRUSTED SERVICES", sub:"loopback only: the only writer to Forgejo, the only deployer, the only token holder",
+    u0:2.8, v0:18.0, u1:15.9, v1:28.6 },
+  { id:"outside", label:"OUTSIDE SERVICES", sub:"accounts people connect, read-only",
+    u0:18.0, v0:23.4, u1:22.6, v1:29.4 },
   { id:"prod",    label:"PROD BOX · RUNTIME", sub:"greenlit.page and solhann.net: one server, every app in its own jail",
     u0:-9.4, v0:7.6, u1:2.2, v1:27.2 },
-  { id:"github",  label:"GITHUB · SOL-APPS", sub:"the platform's own repos, still deployed by the GitHub pipeline",
+  { id:"github",  label:"GITHUB · SOL-APPS", sub:"the platform's own repos, deployed by the GitHub pipeline",
     u0:-9.4, v0:30.4, u1:2.2, v1:35.8 },
-  { id:"laptop",  label:"YOUR LAPTOP", sub:"control plane + the only human lanes into prod",
+  { id:"laptop",  label:"OPERATOR'S LAPTOP", sub:"Sol's, on this instance: the control plane and the only human lanes into prod",
     u0:-17.6, v0:19.6, u1:-10.2, v1:29.8 },
 ];
 
 const NODES = [
   /* ---- people ---- */
   { id:"builder", zone:"people", u:-12.4, v:8.2, w:1.2, d:1.2, h:1.5, kind:"actor", label:"BUILDER", badge:"B",
-    what:"Anyone allowed onto Greenlight who wants an app to exist. They describe it in the build wizard, answer the agent's questions, and wait. They never touch git, Forgejo, or a server.",
-    how:"A logged-in browser session on <code>build.greenlit.page</code>. A new app starts at <code>build.html</code>; a change to an existing one starts from the app's overlay on the shelf, which opens <code>build.html?change=&lt;slug&gt;</code>.",
-    risk:"A malicious builder can burn agent-session money and produce a hostile draft, but every output lands in a pull request behind the review gate, and drafts are previewed on a box with nothing on it. A builder cannot reach prod." },
+    what:"Anyone with a grant to build who wants a tool to exist. They describe it on the build page, watch a working mockup take shape while the agent asks its questions, and point at what to change. They never touch git, Forgejo or a server.",
+    how:"Signs in through Keycloak; the build page is an app like any other, and a grant for <code>greenlight</code> is what lets someone build. A new app starts at <code>build.html</code>; a change to an existing one at <code>build.html?change=&lt;slug&gt;</code>. After the merge the same page says whether the release went live, and offers Try again if delivery failed.",
+    risk:"A hostile builder can spend agent money and produce a hostile draft. Spending is capped (a hard budget per agent session, a daily number of builds per person) and every output lands in a pull request behind the review gate, previewed on a box with nothing on it. A builder cannot reach prod." },
   { id:"reviewer", zone:"people", u:-15.4, v:5.2, w:1.4, d:1.4, h:2.2, kind:"actor", label:"REVIEWER", badge:"☑",
     what:"<span class='markr'>The only gate in the system.</span> Reads the pull request and the evaluator's report, tries the running preview, and approves on Forgejo. Approving is not a step before a deploy: merging IS deploying. Nobody gets a second look between the merge and production.",
-    how:"Branch protection on every app repo: push to main disabled for everyone, one approval, approvals and merging restricted to Sol, <code>apply_to_admins</code>, stale approvals dismissed. deployd then re-checks that approval on the merged commit itself before anything ships. The same person also grants access in id-admin.",
-    risk:"On this instance the reviewer is also the Forgejo instance admin, who can edit protection. He still cannot ship unreviewed work, because deployd refuses a merge with no qualifying approval by someone other than the author. A replicated platform needs the instance admin and the reviewers to be different people." },
+    how:"Branch protection on every app repo: push to main disabled for everyone, one approval, approvals and merging restricted to named reviewers, applied to admins too, stale approvals dismissed. deployd then re-checks that approval on the merged commit itself before anything ships. On this instance the same person also grants access in id-admin.",
+    risk:"Here the reviewer is also Forgejo's instance admin, who could edit protection. They still cannot ship unreviewed work, because deployd refuses a merge without a qualifying approval by someone other than the author. An organisation running Greenlight should give the instance admin and the reviewers to different people." },
   { id:"visitor", zone:"people", u:-15.4, v:10.6, w:1.2, d:1.2, h:1.2, kind:"actor", label:"VISITOR", badge:"V",
     what:"Anyone using a finished app at <code>&lt;slug&gt;.greenlit.page</code>.",
-    how:"Plain HTTPS to Caddy on the prod box. A signed-in app sends them to <code>id.greenlit.page</code> once; after that one login covers every app they hold a grant for.",
-    risk:"Who may use which app is a grant, enforced by the identity provider: an ungranted person is refused an authorisation code, so they never reach the app at all and the app never sees who they are." },
+    how:"Plain HTTPS to Caddy on the prod box. A sign-in app redirects them to <code>id.greenlit.page</code> and back; one login covers every app they hold a grant for. If an app uses a connector, they connect their own account (Gmail, say) once, from inside the app.",
+    risk:"Who may use which app is a grant, enforced by the identity provider: an ungranted person is refused a sign-in for that app, so the app never sees them at all." },
 
   /* ---- agent sandbox ---- */
   { id:"agent", zone:"sandbox", u:-1.0, v:1.2, w:1.9, d:1.6, h:1.9, label:"BUILD AGENT", badge:"AI",
-    what:"An Anthropic managed-agent session, started by the wizard's server hooks. It clones the empty repo (or the existing app, for a change), writes the code, runs it, and opens the pull request.",
-    how:"It clones over HTTPS and opens its pull request by AGit push to <code>refs/for/main</code>; it has no branch of its own to push. Its prompt tells it the truth: a human has to approve, and approving puts it live. For a change, <code>spec.json</code> updates travel in the same pull request as the code.",
-    risk:"The bot's token is a placeholder inside the sandbox, substituted at egress for <code>git.greenlit.page</code> only, in request headers only. Even a fully hijacked agent holds an account with no repo permission: it can open a pull request and nothing else." },
+    what:"An Anthropic Managed Agents session, started by the build page. It interviews the builder while showing a live mockup, agrees a structured spec, writes and self-tests the app, and opens the pull request.",
+    how:"The interview is the governance intake: the agent may suggest answers about the app's shape but never about the questions that decide its risk tier (what data it reaches, who can see it, whether it writes anywhere), and the build page enforces that independently. It clones over HTTPS and opens its pull request by AGit push to <code>refs/for/main</code>; it has no branch of its own. Its instructions say plainly that approving puts the app live.",
+    risk:"Its forge token is a placeholder inside the sandbox, substituted at the network edge for <code>git.greenlit.page</code> only. Even a fully hijacked agent holds an account with no repo permission: it can open a pull request and nothing else. Each session has a hard spending budget." },
   { id:"evaluator", zone:"sandbox", u:-4.8, v:0.6, w:1.6, d:1.4, h:1.5, label:"EVALUATOR", badge:"EV",
-    what:"A second agent with a fresh context. It knows only the spec and the running app, tries the app as a newcomer would, and writes down what it could not work out.",
-    how:"Rostered as the builder's one teammate thread. The builder fixes what it reports, re-pushes, at most two rounds, then drops <code>WIP:</code>. Greenlight lifts the report verbatim off the event stream, so the builder cannot soften it before the reviewer reads it.",
-    risk:"Advisory only. It shares the builder's container, so it is an independent opinion, not a new trust boundary, and it gates nothing: the human still decides." },
+    what:"A second agent with a fresh context. It knows only the spec and the running preview, uses the app as a first-time visitor would, and writes down what it could not work out.",
+    how:"The build agent's one teammate. It drives the preview in a headless browser, including the preview's two sample people for a sign-in app. The builder fixes what it reports and re-pushes, at most twice, then marks the pull request ready. The report is lifted verbatim off the session's event stream, so the build agent cannot soften it before the reviewer reads it.",
+    risk:"Advisory only. It shares the build agent's container, so it is an independent opinion, not a new trust boundary, and it gates nothing: the human still decides." },
 
   /* ---- Forgejo ---- */
   { id:"app-repo", zone:"forge", u:6.6, v:4.0, w:2.2, d:1.9, h:2.2, label:"APP REPO ‹slug›", badge:"PR",
-    what:"<span class='mark'>The only copy.</span> One public repo per app in the <code>sol-apps</code> org, and the repo name is the slug is the subdomain. Main moves only when a human merges, and that merge IS the deploy.",
-    how:"Created by gl-provisiond at DRAFT time from the app template, protected before anything can write to it, with no topic and no website. Carries <code>spec.json</code> (the app's contract, access mode included). The website and the <code>solhann-app</code> topic are set only once provisioning has finished.",
+    what:"<span class='mark'>The only copy.</span> One repo per app in the <code>sol-apps</code> org, and the repo name is the slug is the subdomain. Main moves only when a human merges, and that merge IS the deploy.",
+    how:"Created by gl-provisiond at draft time from the app template, protected before anything can write to it. Carries <code>spec.json</code>, the app's contract: its access mode (sign-in or public), its risk tier, and any connectors it may use. The website and the <code>solhann-app</code> topic are set only once provisioning has finished.",
     risk:"Nothing in it ever runs on a server: there is no runner, and deployd and provision-app read it only as data. An abandoned draft leaves exactly this, one empty repo, and nothing else on prod." },
   { id:"protection", zone:"forge", u:4.4, v:9.2, w:2.1, d:1.6, h:1.4, label:"BRANCH PROTECTION", badge:"⌂",
-    what:"The forge's half of the gate. Applied by gl-provisiond to every app it creates and to every app moved from GitHub.",
-    how:"Push to main disabled for everyone, one approval, approvals and merging restricted to Sol, <code>apply_to_admins</code>, stale approvals dismissed, blocked on a rejected review and on an outdated branch, workflow paths protected, tags owner-only. <code>sudo gl-provisiond check &lt;slug&gt;</code> reports drift.",
-    risk:"Necessary, not sufficient: Forgejo lets an instance admin merge past a required review, and any job could forge a status check. So no deploy relies on protection alone; deployd re-verifies the approval on the merged commit." },
+    what:"The forge's half of the gate, applied by gl-provisiond to every app repo it creates.",
+    how:"Push to main disabled for everyone, one approval, approvals and merging restricted, applied to admins, stale approvals dismissed, blocked on a rejected review and on an outdated branch, workflow paths protected, tags owner-only. A drift check reports any repo that has moved from this.",
+    risk:"Necessary, not sufficient: Forgejo lets an instance admin merge past a required review, and a status check proves little where anyone could post one. So no deploy relies on protection alone; deployd re-verifies the approval on the merged commit." },
   { id:"app-template", zone:"forge", u:10.8, v:1.4, w:1.7, d:1.4, h:1.2, label:"APP-TEMPLATE", badge:"T",
-    what:"What every app repo is generated from, including the three identity files: <code>pb-auth.js</code>, <code>pb_hooks/identity.pb.js</code> and the identity migration.",
-    how:"A real Forgejo repo marked as a template, no longer a mirror of GitHub's. deployd ships its own trusted copy of the identity files and compares every PocketBase-backed deploy against it, byte for byte.",
-    risk:"Template bugs replicate into every new app. Every copy is generated from platform's one source: <code>greenlight-app-template --forgejo</code> publishes to both forges, but only when Sol runs it." },
+    what:"What every app repo is generated from, including the three identity files that decide who is let in, and the connector client.",
+    how:"A Forgejo repo marked as a template, published from the platform repo's one source. deployd carries its own trusted copy of the identity files and compares every deploy of a sign-in app against it, byte for byte.",
+    risk:"A template bug replicates into every new app, so it changes only when the operator publishes it. An app may converge its identity files to the template and nothing else; deployd refuses any other edit." },
   { id:"bot", zone:"forge", u:13.8, v:3.0, w:1.5, d:1.3, h:1.4, label:"GREENLIGHT-BOT", badge:"BOT",
     what:"The Forgejo account the agent works as. It opens and updates its own pull request; that is all it can do.",
-    how:"Not a member of anything, and no permission on any repo. Forgejo lets any reader of a public repo open a pull request by AGit push. Its token has <code>write:repository</code> scope only because Forgejo refuses every push, AGit included, to a read-scoped token; the scope is a ceiling over an account that has nothing under it.",
-    risk:"Minted on prod and put straight into the Anthropic vault; it never passes through the wizard. It cannot push a branch, push main, approve anything, or edit anyone else's pull request." },
+    how:"Not a member of anything, with no permission on any repo. Forgejo lets any reader of a repo open a pull request by AGit push. Its token carries write scope only because Forgejo refuses every push, AGit included, to a read-only token; the scope is a ceiling over an account with nothing under it.",
+    risk:"Minted on prod and put straight into the Anthropic vault; it never passes through the build page. It cannot push a branch or main, approve anything, or edit anyone else's pull request." },
   { id:"no-runner", zone:"forge", u:11.2, v:6.6, w:1.9, d:1.4, h:1.1, label:"ACTIONS OFF", badge:"∅",
-    what:"An absence, drawn on purpose. No CI runner exists, Actions are off on app repos, and no secret is stored anywhere in Forgejo.",
-    how:"Forgejo has no equivalent of GitHub's Workflows permission or main-only environments: a pushed workflow would run with whatever secrets the repo held. The answer is that there is nothing to run it and nothing for it to read. Workflow paths are protected on main as a second line.",
-    risk:"This is what replaced GitHub's <code>prod</code> environment. If a runner or a secret is ever added to this forge, invariants 2 and 4 have to be re-derived from scratch." },
+    what:"An absence, drawn on purpose. No CI runner exists, Actions are off, and no secret is stored anywhere in Forgejo.",
+    how:"Forgejo has nothing like GitHub's main-only environments: a pushed workflow would run with whatever secrets its repo held. The answer is that there is nothing to run it and nothing for it to read. Workflow paths are protected on main as a second line.",
+    risk:"This is what keeps prod's keys out of reach of an app repo. If a runner or a secret is ever added to this forge, invariants 2 and 4 have to be worked out again from scratch." },
 
   /* ---- dev box ---- */
   { id:"preview-box", zone:"preview", u:13.0, v:13.8, w:2.1, d:1.6, h:1.6, label:"PREVIEW SERVER", badge:"▷",
-    what:"Serves every open pull request at <code>preview.greenlit.page/&lt;slug&gt;-pr&lt;n&gt;/</code> so a reviewer can USE an app before approving it.",
-    how:"deployd tells it <code>preview-sync &lt;slug&gt; &lt;pr&gt; &lt;sha&gt; up|down</code> over a key forced to <code>preview-sync --ssh</code>. The box clones the exact commit anonymously from Forgejo and serves it as static files, with <code>.git</code>, <code>pb_hooks</code> and <code>pb_migrations</code> stripped. Closed or merged pull requests are torn down the same way.",
-    risk:"This machine shows code no human has approved yet, so it is built to be worthless to compromise: no credentials, no root, nothing built or executed, and a different machine from prod." },
+    what:"Serves every open pull request at <code>preview.greenlit.page/&lt;slug&gt;-pr&lt;n&gt;/</code>, so a reviewer can USE an app before approving it.",
+    how:"deployd tells it which commit to serve over a key that can run one command. The box clones that exact commit anonymously and serves it as static files, with server-side code and migrations stripped. A sign-in app gets stand-ins: a pretend sign-in with two sample people (a member and an admin) and records kept in the visitor's own browser, so it can be tried with no server and no real login. Closed or merged pull requests are taken down.",
+    risk:"This machine shows code no human has approved yet, so it is built to be worthless to compromise: no credentials, nothing built or executed, and a different machine from prod. The stand-ins live only here; prod and the template never see them." },
 
   /* ---- prod: trusted services ---- */
   { id:"gl-provisiond", zone:"services", u:5.6, v:21.0, w:2.2, d:1.8, h:2.4, label:"GL-PROVISIOND", badge:"GP",
-    what:"<span class='mark'>Every write to Forgejo.</span> Creates a protected, empty repo at draft time, re-applies protection, and marks an app provisioned (website, then <code>solhann-app</code> and <code>access-&lt;mode&gt;</code>).",
-    how:"A loopback service on 127.0.0.1:3200. The wizard may call <code>POST /v1/apps</code> and nothing else; only deployd, with a different secret, may call <code>/provisioned</code>. It refuses reserved slugs and any name already taken on this box.",
-    risk:"The sole reader of the org-owner token. A wizard compromise can make junk empty repos and nothing more: it cannot touch protection, mark an app, or reach prod." },
-  { id:"owner-token", zone:"services", u:6.2, v:26.2, w:1.9, d:1.4, h:1.1, label:"provisioner.token", badge:"⚿",
-    what:"The org-owner credential for Forgejo, <code>/etc/forgejo/provisioner.token</code>. It exists in exactly one place.",
-    how:"Belongs to <code>gl-provisioner</code>, an org owner and never an instance admin. Handed to gl-provisiond by systemd; even the service's own Unix user cannot read the file.",
-    risk:"It can change protection on every app repo, which is why it is not in the wizard. It still cannot deploy: deployd checks the approval itself." },
+    what:"<span class='mark'>Every write to Forgejo.</span> Creates a protected, empty repo at draft time, re-applies protection, and marks an app provisioned (website, then the <code>solhann-app</code> and access topics).",
+    how:"A loopback service. The build page may ask for a new repo and nothing else; only deployd, with a different secret, may mark an app provisioned. It refuses reserved names and any name already taken on this box, and notes who asked, so that person can become the app's first admin.",
+    risk:"The sole holder of the org-owner token. A compromised build page can make junk empty repos and nothing more: it cannot touch protection, mark an app, or reach prod." },
+  { id:"owner-token", zone:"services", u:6.2, v:26.2, w:1.9, d:1.4, h:1.1, label:"ORG-OWNER TOKEN", badge:"⚿",
+    what:"The org-owner credential for Forgejo. It exists in exactly one place.",
+    how:"Belongs to a provisioning account that owns the org and is never an instance admin. Handed to gl-provisiond by systemd at start; not even the service's own Unix user can read the file.",
+    risk:"It can change protection on every app repo, which is why the build page never holds it. It still cannot deploy: deployd checks the approval itself." },
   { id:"deployd", zone:"services", u:11.8, v:22.4, w:2.2, d:1.9, h:2.6, label:"DEPLOYD", badge:"D",
-    what:"<span class='mark'>The only thing that can deploy a Greenlight app.</span> It verifies the merge itself, provisions the app the first time, deploys through the jailed lanes, drives previews and refreshes the shelf.",
-    how:"Listens on 127.0.0.1:3100 for the org webhook and checks the HMAC before parsing. Then it trusts nothing it was told: it re-reads the merge from Forgejo with a read-only token, requires a qualifying approval on the head that merged, binds the commit's archive blob for blob to its tree, and recomputes the identity check against its own copy of the template.",
-    risk:"A site-admin force-merge, an approval added afterwards and a self-approval are each refused, with the reason in the journal and prod untouched. It writes to prod as the unprivileged <code>gl-deploy</code> user, through forced-command keys that cannot read anything back." },
+    what:"<span class='mark'>The only thing that can deploy a Greenlight app.</span> It verifies each merge itself, provisions an app the first time, delivers it through the jailed lanes, records whether the release went live, drives previews and refreshes the shelf.",
+    how:"A loopback service that receives Forgejo's webhook and checks its signature before parsing. Then it trusts nothing it was told: it re-reads the merge from Forgejo with a read-only token, requires a qualifying approval on the head that merged, binds the commit's archive to its tree, and recomputes the identity check against its own copy of the template. Releases go through a durable queue with retries; a newer merge supersedes an older one, and each outcome (live, failed, refused) is recorded for the build page.",
+    risk:"A site-admin force-merge, an approval added afterwards and a self-approval are each refused, with the reason logged and prod untouched. It writes to prod as an unprivileged user, through forced-command keys that cannot read anything back." },
+  { id:"gl-connectd", zone:"services", u:13.9, v:27.0, w:2.0, d:1.5, h:1.7, label:"GL-CONNECTD", badge:"⇄",
+    what:"<span class='mark'>Connectors.</span> Lets an app use a signed-in person's own account in another system, Gmail read-only first, without the app, its repo or the agent ever seeing a token.",
+    how:"Holds every connected account's token. An app asks for a named operation (\"list this person's message headers\") and the service makes the request itself; the host, path and method belong to the connector, not the app. Each connector is a JSON description of permissions and operations, with no code.",
+    risk:"An app can do only what its reviewed <code>spec.json</code> allows: deployd is the only caller that can record that approval, from a verified merge, and narrowing a connector disconnects the accounts connected under the old one. An app cannot pose as another, because the service learns the caller from the operating system, not from a secret. Writing (sending mail) is deliberately not offered." },
+
+  /* ---- outside ---- */
+  { id:"gmail", zone:"outside", u:20.3, v:26.6, w:1.8, d:1.5, h:1.4, label:"GMAIL", badge:"@",
+    what:"The first connected system: a person's own mailbox, read-only.",
+    how:"The person signs in at Google and agrees to the read-only permission the app was approved for; the code comes back to gl-connectd, never to the app. More providers are one module file each (Microsoft is next).",
+    risk:"An account belongs to one person in one app. Sending a colleague your connect link gives them nothing: the app has to hand the code back for the person who started." },
 
   /* ---- prod: runtime ---- */
   { id:"caddy", zone:"prod", u:-7.6, v:11.0, w:1.7, d:1.4, h:1.5, label:"CADDY", badge:"⇆",
-    what:"TLS termination and the front door for both domains: every app, the wizard, Forgejo, Keycloak and id-admin.",
-    how:"One Caddy instance, per-app blocks written by provision-app. PocketBase, Forgejo, deployd and gl-provisiond all bind loopback. Each Greenlight app's block also sets <code>frame-ancestors</code> so that only the shelf may embed it.",
-    risk:"The only process listening on the public internet. Everything behind it assumes Caddy is the sole entry point, which is enforced by the loopback binding, not by policy." },
-  { id:"greenlight-app", zone:"prod", u:0.0, v:10.2, w:2.2, d:1.7, h:2.4, label:"WIZARD", badge:"GL",
-    what:"The build wizard and the shelf at <code>build.greenlit.page</code>. Its server hooks start agent sessions, ask gl-provisiond for a repo, and stream progress and the evaluator's report back to the builder.",
-    how:"Just another jailed PocketBase app on this box, with no special access. Its source is the private <code>greenlight</code> repo on GitHub. It builds on Forgejo only: the GitHub path it kept as a rollback was retired on 2026-12-13.",
-    risk:"It holds no Forgejo token at all, and no identity credential. Its strongest secret, <code>GL_PROVISIOND_SECRET</code>, can create an empty protected repo. A full compromise can burn agent money and open pull requests nobody approves." },
+    what:"TLS and the front door for both domains: every app, the build page, Forgejo, Keycloak, id-admin and the connector sign-in.",
+    how:"One Caddy instance, per-app blocks written by provision-app. Every service behind it binds loopback. Each Greenlight app's block lets only the shelf embed it, and puts an extra Keycloak sign-in in front of the app's PocketBase admin console (<code>/_/</code>).",
+    risk:"The only process listening on the public internet. Everything behind it assumes Caddy is the sole entry point, which the loopback binding enforces, not a policy." },
+  { id:"greenlight-app", zone:"prod", u:0.0, v:10.2, w:2.2, d:1.7, h:2.4, label:"BUILD PAGE", badge:"GL",
+    what:"The build page and the shelf at <code>build.greenlit.page</code>. It runs the interview, starts agent sessions, asks gl-provisiond for a repo, streams the live mockup and the evaluator's report to the builder, and after the merge shows whether the app went live.",
+    how:"Just another jailed PocketBase app on this box, with no special access, and signed into through Keycloak like the rest. Its source is the platform's <code>greenlight</code> repo on GitHub. It builds on Forgejo only. It caps spending: a hard budget on every agent session, and a daily limit on builds per person.",
+    risk:"It holds no Forgejo token and no identity credential. Its strongest secret can create an empty protected repo. A full compromise can spend agent money (up to the caps) and open pull requests nobody approves." },
   { id:"keycloak", zone:"prod", u:-4.0, v:11.6, w:1.9, d:1.6, h:1.8, label:"KEYCLOAK", badge:"ID",
-    what:"One login for the platform at <code>id.greenlit.page</code>: realm <code>greenlight</code>, local users. Apps are ordinary OIDC clients of it.",
-    how:"Stock Keycloak, closed by default through the realm's own configuration: a person without a grant for an app is refused a code for it. <code>users.role</code> in each app is set from its claim on every login.",
-    risk:"Its admin API is loopback-only, and the admin credential and database password are generated on prod and never read back. There is no OIDC-to-superuser mapping, and there must never be one." },
+    what:"One login for everything at <code>id.greenlit.page</code>: every app, the build page, id-admin, and the admin console of each Greenlight app. Apps are ordinary OIDC clients of it.",
+    how:"Stock Keycloak, closed by default: a person without a grant for an app is refused a sign-in for it. Apps use the redirect sign-in (out to Keycloak, back to the app). The app's role for that person is set from Keycloak's answer on every login.",
+    risk:"Its admin API is not routed to the internet, and its credentials are generated on prod and never read back. No login maps to a PocketBase superuser: a <code>superuser</code> grant only opens the way to an app's admin console, which still asks for that app's own password." },
   { id:"id-admin", zone:"prod", u:-0.2, v:17.0, w:1.9, d:1.5, h:1.4, label:"ID-ADMIN", badge:"G",
-    what:"The grants service at <code>id-admin.greenlit.page</code>. Who may use which app, and who is an app's admin.",
-    how:"The grant table is the source of truth and the realm is a cache of it; <code>reconcile</code> reports and repairs the difference. Its source is gated on GitHub, and Forgejo holds only a pull mirror of it.",
-    risk:"It decides who may use every app, so it is never in any owner lane and always needs a reviewed merge. Its service-account secret is generated on prod." },
-  { id:"static-files", zone:"prod", u:-7.6, v:17.8, w:1.9, d:1.5, h:1.2, label:"/var/www/apps", badge:"▤",
-    what:"Every app's public site, one folder per slug. What Caddy serves.",
-    how:"Written only through <code>www-deploy-jail</code>: <code>rrsync -wo -munge</code>, one command, one directory, no shell.",
-    risk:"A leaked deploy key can push a bad version of an app it is already pinned to, and nothing else: it cannot read files back, and it cannot leave the folder." },
+    what:"The grants service at <code>id-admin.greenlit.page</code>: who may use which app, and who is an app's admin.",
+    how:"The grant table is the source of truth and Keycloak's realm is a cache of it; <code>reconcile</code> reports and repairs any difference. Each new app registers here on its first provisioning, with its builder as its first admin. Its source is review-gated on GitHub.",
+    risk:"It decides who may use every app, so a change to it always needs a reviewed merge. Its own service credential is generated on prod." },
+  { id:"static-files", zone:"prod", u:-7.6, v:17.8, w:1.9, d:1.5, h:1.2, label:"PUBLIC SITES", badge:"▤",
+    what:"Every app's public files, one folder per app. What Caddy serves.",
+    how:"Written only through a write-only jail: one command, one directory, no shell.",
+    risk:"A leaked deploy key can push a bad version of the one app it is pinned to, and nothing else: it cannot read files back, and it cannot leave that app's folder." },
   { id:"pb-jails", zone:"prod", u:-4.0, v:18.2, w:2.2, d:1.7, h:1.9, label:"POCKETBASE JAILS", badge:"▣",
     what:"One PocketBase instance per data app, each in its own locked room. An app asking for another app's files is refused by the kernel, not by a policy.",
-    how:"Per-app Unix user <code>pb-&lt;slug&gt;</code>, data at mode 750, systemd sandbox with an empty capability set and memory and CPU caps. Server-side code arrives through a per-app write-only lane (<code>pb-deploy-jail &lt;slug&gt;</code>) pinned to that app's directory.",
-    risk:"The design assumes any app might run code nobody vetted. A hostile app is contained to its own folder, its own database and its own resource caps." },
+    how:"Its own Unix user per app, data readable only by it, a systemd sandbox with no capabilities and memory and CPU caps. Server-side code arrives through a per-app write-only lane pinned to that app's directory.",
+    risk:"The design assumes any app might run code nobody vetted. A hostile app is contained to its own folder, its own database, its own resource caps and its own connected accounts." },
   { id:"pb-migrate", zone:"prod", u:-0.2, v:23.6, w:1.7, d:1.4, h:1.3, label:"PB-MIGRATE", badge:"⟳",
-    what:"Applies schema changes safely: stop the app, snapshot the data, apply migrations one at a time, quarantine any failure, health-check, carry on.",
-    how:"A systemd path watcher per app. Backups go to <code>/var/backups</code>; a failed migration moves to <code>pb_migrations_failed/</code> so the app recovers on its previous schema instead of crash-looping.",
+    what:"Applies schema changes safely: stop the app, snapshot the data, apply migrations one at a time, set aside any failure, health-check, carry on.",
+    how:"A watcher per app. A snapshot is taken before every change; a failed migration is moved aside so the app comes back on its previous schema instead of crash-looping.",
     risk:"Schema is migrations-only: files generated on a local PocketBase, committed, and shipped through the same reviewed pull request as code. Nobody edits live schema by hand." },
-  { id:"superuser-files", zone:"prod", u:-7.6, v:24.6, w:1.9, d:1.4, h:1.1, label:"*.superuser", badge:"⚿",
-    what:"Per-app PocketBase superuser passwords, <code>/etc/pocketbase/&lt;slug&gt;.superuser</code>. Generated ON PROD, kept on prod, and nowhere else.",
-    how:"Generated at provision time, root-only, re-applied on every provision run so a drifted password self-heals.",
-    risk:"Nothing reads these back off the box and no lane may ever be added that does. The same rule covers every OIDC client secret and Keycloak's own credentials." },
+  { id:"superuser-files", zone:"prod", u:-7.6, v:24.6, w:1.9, d:1.4, h:1.1, label:"SUPERUSER PASSWORDS", badge:"⚿",
+    what:"Each app's PocketBase superuser password: the break-glass way into its admin console. Generated on prod, kept on prod, nowhere else.",
+    how:"Generated at provision time, readable by root only, re-applied on every provision run so a drifted password heals itself. On a Greenlight app, reaching the console needs a Keycloak <code>superuser</code> grant first.",
+    risk:"No tool reads these back off the box, and no lane may ever be added that does. The same rule covers every OIDC client secret and Keycloak's own credentials." },
   { id:"provision-app", zone:"prod", u:-3.8, v:24.8, w:2.1, d:1.7, h:1.7, label:"PROVISION-APP", badge:"⚙",
-    what:"Creates or repairs an app's prod resources: Unix user, systemd unit, Caddy block, superuser password, and the app's OIDC client. Idempotent, safe to re-run.",
-    how:"Root-owned, reached only through forced commands: the laptop's key forces <code>--ssh</code>; deployd's key forces <code>--ssh-provision-only</code>, which also refuses <code>--push-env</code>. It re-derives everything itself, reading the app from Forgejo, and records the host once in <code>/etc/greenlight/hosts</code>.",
-    risk:"Since 2026-10-14 it refuses, in every mode, an app served off <code>GREENLIGHT_DOMAIN</code> or already taken by Sol's own apps, so the two halves of the box cannot reach each other's apps." },
+    what:"Creates or repairs an app's prod resources: Unix user, service, Caddy block, superuser password, OIDC client, and its registration with the grants service. Idempotent, safe to re-run.",
+    how:"Root-owned, reached only through forced commands. deployd's key can only provision, never push runtime secrets. It works everything out again itself, reading the app from Forgejo, and records the app's host once.",
+    risk:"It refuses any app outside <code>GREENLIGHT_DOMAIN</code> or already taken by Sol's own apps, so the two halves of the box cannot reach each other's apps." },
 
   /* ---- GitHub ---- */
   { id:"platform-repos", zone:"github", u:-2.4, v:33.0, w:2.2, d:1.7, h:1.8, label:"PLATFORM REPOS", badge:"P",
-    what:"The platform's own source, on GitHub by Sol's decision of 2026-09-29: <code>platform</code>, <code>greenlight</code>, <code>id-admin</code>, <code>provisioner</code>, <code>workflows</code>, <code>previewer</code>, and this page.",
-    how:"<code>id-admin</code> is review-gated with <code>enforce_admins</code>. <code>platform</code>, <code>greenlight</code> and this page take Sol's merges without a second approver.",
-    risk:"Anything holding Sol's GitHub login, every session on the laptop included, can deploy the wizard with no review. Accepted for this instance; it does not reach a Greenlight app's server side." },
+    what:"The platform's own source, on GitHub: <code>platform</code> (prod tooling, identity, connectors, tests), <code>greenlight</code> (the build page), <code>id-admin</code>, <code>workflows</code>, <code>previewer</code>, and this page.",
+    how:"<code>id-admin</code> is review-gated with admins bound. The others take the maintainer's merges directly.",
+    risk:"Whoever holds the maintainer's GitHub login can ship the build page without a second reviewer. Accepted on this instance; it does not reach a Greenlight app's server side, which only deployd writes." },
   { id:"github-pipeline", zone:"github", u:-7.2, v:32.8, w:2.0, d:1.6, h:1.6, label:"GITHUB PIPELINE", badge:"⚙",
-    what:"The GitHub-era pipeline, kept for what has not moved: <code>workflows</code>' reusable deploy, the <code>prod</code> environment, and the provisioner and previewer for test fixtures such as <code>deploy-test</code>.",
-    how:"A push or merge to main runs <code>deploy.yml</code>, which may enter the main-only <code>prod</code> environment for <code>PB_HOOKS_SSH_KEY</code> and rsyncs over the same jailed lanes as deployd.",
-    risk:"The org secrets <code>SERVER_SSH_KEY</code> and friends are visible to every public repo in the org; their forced command on prod, <code>owner-lane</code>, is what contains them. It no longer deploys Sol's own apps, which run <code>sol-apps/create</code>'s <code>simple.yml</code>." },
+    what:"How the platform's own apps ship: the build page, id-admin and this page. <code>workflows</code> holds the one reusable deploy; <code>previewer</code> serves previews of id-admin pull requests.",
+    how:"A merge to main runs a short <code>deploy.yml</code> that calls the shared workflow, which may enter a main-only environment for the server-side key and then writes over the same jailed lanes as deployd.",
+    risk:"Every key it holds is forced, on prod, to a write-only lane, so a leaked one can overwrite a site it already deploys and read nothing. Greenlight's apps never pass through it." },
 
   /* ---- laptop ---- */
   { id:"platform-cli", zone:"laptop", u:-15.4, v:21.4, w:1.9, d:1.5, h:1.6, label:"PLATFORM CLI", badge:"$",
-    what:"The control plane: <code>pb-provision</code>, <code>pb-backups</code>, <code>projects-sync</code>, <code>pb-schema</code> (inspection only).",
-    how:"Bash scripts in the private <code>platform</code> repo. <code>app-lane.sh</code> is the one definition of which apps are gated; <code>projects-sync check</code> fails if any is not.",
-    risk:"Sol's own apps and their tooling left Greenlight on 2026-10-12 and live in <code>sol-apps/create</code>. What stays here is the rule that tells the two apart." },
+    what:"The control plane: provisioning, backups, schema inspection, publishing the app template, setting up the agents and connectors.",
+    how:"Scripts in the private <code>platform</code> repo. One file defines which apps are review-gated, and a check fails if any is not.",
+    risk:"Sol's own apps and their tooling left Greenlight on 2026-10-12. What stays here is the rule that tells the two apart." },
   { id:"pb-dev", zone:"laptop", u:-11.9, v:22.4, w:1.7, d:1.4, h:1.3, label:"PB-DEV", badge:"⌂",
-    what:"A throwaway local PocketBase for the platform's own apps. Its dashboard writes <code>pb_migrations/</code> files, which are committed like any other code.",
-    how:"<code>platform/bin/pb-dev</code> from the app checkout, by path, with <code>GREENLIGHT_IDENTITY_MODE=local</code>. The build agent does the same inside its sandbox for Greenlight's apps.",
-    risk:"Rehearse on a copy, ship the recording. Prod never sees an experimental schema edit, only a migration that already ran once, applied behind a fresh backup." },
-  { id:"pb-secret-store", zone:"laptop", u:-15.6, v:26.6, w:1.9, d:1.4, h:1.2, label:"PB-SECRET STORE", badge:"⚿",
-    what:"Only what prod must NOT generate for itself: runtime hook secrets, the wizard's API keys, S3 backup credentials, local pb-dev passwords.",
-    how:"<code>~/.config/solhann/pb-secrets</code>, dir 700 / file 600, never in any repo. Runtime secrets reach an app via <code>pb-provision &lt;slug&gt; --push-env</code>.",
-    risk:"Nothing prod generates is here: superuser passwords, OIDC client secrets, Keycloak's and gl-provisiond's secrets all stay on prod, and a push keeps them and refuses them as input." },
+    what:"A throwaway local PocketBase for the platform's own apps. Its dashboard writes migration files, which are committed like any other code.",
+    how:"Run from an app checkout, with identity in local mode. The build agent does the same inside its sandbox for Greenlight's apps.",
+    risk:"Rehearse on a copy, ship the recording. Prod never sees an experimental schema edit, only a migration that already ran once, applied behind a fresh snapshot." },
+  { id:"pb-secret-store", zone:"laptop", u:-15.6, v:26.6, w:1.9, d:1.4, h:1.2, label:"SECRET STORE", badge:"⚿",
+    what:"Only what prod must NOT generate for itself: runtime hook secrets, the build page's API keys, local pb-dev passwords.",
+    how:"A local store kept out of every repo. Runtime secrets reach an app through the jailed provisioning lane.",
+    risk:"Nothing prod generates is here: superuser passwords, OIDC client secrets, connector tokens and the services' own secrets all stay on prod, and a push refuses them as input." },
   { id:"ssh-lanes", zone:"laptop", u:-12.0, v:27.6, w:1.8, d:1.5, h:1.5, label:"SSH LANES", badge:"⇶",
-    what:"Lanes to prod, most-jailed first: <code>pb-provision</code> (forced command) and <code>ssh prod</code> (interactive shell as sol).",
-    how:"Root login is disabled, but root ACCESS is not: <code>ssh -t prod 'sudo …'</code> works with a password only Sol can type. Forgejo's server side (<code>remove-repo.sh</code>, the installers) is run this way.",
-    risk:"Write-only throughout: no lane can read a prod-generated secret back. Every jailed lane passes <code>-F /dev/null</code>, because <code>IdentitiesOnly</code> once let ssh fall through to an unrestricted key. Residual: any shell as <code>sol</code> can use the provisioning sudo rule, so the key's passphrase does not gate it." },
+    what:"The operator's ways into prod, most-jailed first: the provisioning lane (a forced command) and an ordinary shell.",
+    how:"Root login is disabled; root work is <code>sudo</code> from that shell, with a password only the operator can type. Forgejo's own maintenance and the installers run this way.",
+    risk:"Write-only throughout: no lane can read a prod-generated secret back." },
 ];
 
 const CRED_COLORS = { none:"var(--olive)", scoped:"var(--blue)", prodwrite:"var(--red)", human:"var(--amber)" };
@@ -418,201 +431,237 @@ const CRED_LABEL = {
 
 const EDGES = [
   { id:"e_build_start", from:"builder", to:"greenlight-app", cls:"human",
-    label:"describe / answer", carries:"the idea, interview answers",
-    cred:"Logged-in wizard session over HTTPS",
-    note:"The builder talks to the wizard; its hooks stream agent progress back. Nothing the builder types reaches prod: it lands in a pull request, behind the gate." },
+    label:"describe / answer", carries:"the idea, interview answers, \"change this\"",
+    cred:"Keycloak sign-in, with a grant to build",
+    note:"The builder talks to the build page, which shows the agent's questions one at a time over a live mockup. Nothing the builder types reaches prod: it lands in a pull request, behind the gate." },
+  { id:"e_wiz_kc", from:"greenlight-app", to:"keycloak", cls:"scoped", thin:true,
+    label:"sign-in", carries:"the builder's identity",
+    cred:"The build page's own OIDC client, generated on prod",
+    note:"The build page is an ordinary Keycloak client. Someone without a <code>greenlight</code> grant is refused before they reach it." },
   { id:"e_pushenv", from:"pb-secret-store", to:"greenlight-app", cls:"scoped", aux:true,
-    label:"--push-env", carries:"the wizard's runtime secrets (Anthropic key, agent and vault ids)",
-    cred:"pb-provision --push-env over the jailed laptop lane",
-    note:"How the wizard gets what it holds. The push keeps <code>GL_PROVISIOND_SECRET</code> and <code>OIDC_*</code>, which prod generated, and refuses them as input, so the laptop never knows them." },
+    label:"push env", carries:"the build page's runtime secrets (the Anthropic key, agent ids)",
+    cred:"The jailed provisioning lane from the laptop",
+    note:"How the build page gets what it holds. A push keeps the secrets prod generated and refuses them as input, so the laptop never knows them." },
   { id:"e_gl_provisiond", from:"greenlight-app", to:"gl-provisiond", cls:"scoped",
-    label:"draft: POST /v1/apps", carries:"slug, description",
-    cred:"GL_PROVISIOND_SECRET, generated on prod: this one call and nothing else",
-    note:"The wizard asks for a repo; it holds no Forgejo token of its own. Worst case if the secret leaks: junk empty repos, nothing on prod, and nothing deployable without a review." },
+    label:"draft: ask for a repo", carries:"slug, description, who asked",
+    cred:"A secret generated on prod, good for this one call and nothing else",
+    note:"The build page asks for a repo; it holds no Forgejo token of its own. If that secret leaked, the worst case is junk empty repos: nothing on prod, and nothing deployable without a review." },
   { id:"e_token", from:"owner-token", to:"gl-provisiond", cls:"none", thin:true,
-    label:"LoadCredential", carries:"the org-owner token",
+    label:"handed over at start", carries:"the org-owner token",
     cred:"systemd, locally",
-    note:"Handed over by systemd at start. Nothing else on the box reads it." },
+    note:"Nothing else on the box reads it." },
   { id:"e_provisiond_repo", from:"gl-provisiond", to:"app-repo", cls:"prodwrite",
     label:"create · protect · mark", carries:"the repo, its protection, then the mark that prod exists",
     cred:"The org-owner token, held only here",
-    note:"At draft: generate from the template, public, main protected, no topic, no website. After the first provisioning: the website, then <code>solhann-app</code> and <code>access-&lt;mode&gt;</code>, read back. The topic is last, so its presence means provisioning finished." },
+    note:"At draft: generate from the template, main protected, no topic, no website. After the first provisioning: the website, then the <code>solhann-app</code> and access topics. The topic goes last, so its presence means provisioning finished." },
   { id:"e_template", from:"app-template", to:"app-repo", cls:"none", thin:true,
-    label:"generate", carries:"index.html, spec.json, the identity files",
+    label:"generate", carries:"the starter app, spec.json, the identity files",
     cred:"Forgejo-internal, at gl-provisiond's request",
     note:"A template generate, not a push. Nothing is granted to the bot." },
   { id:"e_gl_agent", from:"greenlight-app", to:"agent", cls:"scoped",
-    label:"start session", carries:"spec + kickoff instructions",
-    cred:"Anthropic API key (in the wizard's env)",
-    note:"The wizard starts a managed-agent session and relays the interview. The kickoff tells the agent the merge ships, and how AGit pull requests behave." },
+    label:"start session", carries:"the brief, then the interview",
+    cred:"Anthropic API key, in the build page's environment; a hard budget per session",
+    note:"The build page starts a Managed Agents session and relays the interview. The agent sketches a mockup as it asks; the builder can point at any part of it and describe a change." },
   { id:"e_agent_repo", from:"agent", to:"app-repo", cls:"scoped",
     label:"clone · AGit push", carries:"the app's code (and migrations)",
-    cred:"greenlight-bot token from the Anthropic vault: write:repository over an account with no permission",
-    note:"<code>git push origin HEAD:refs/for/main</code> opens a <code>WIP:</code> pull request. The bot cannot push a branch or main, and a later push does not change the pull request's title or body." },
+    cred:"greenlight-bot's token from the Anthropic vault: write scope over an account with no permission",
+    note:"<code>git push origin HEAD:refs/for/main</code> opens a draft pull request. The bot cannot push a branch or main." },
   { id:"e_agent_eval", from:"agent", to:"evaluator", cls:"none",
-    label:"spec + running app", carries:"the spec and a local URL",
+    label:"spec + preview", carries:"the spec and the preview's address",
     cred:"None: a teammate thread in the same container",
-    note:"The evaluator hasn't seen the conversation, on purpose. It leaves the repository and the pull request alone." },
+    note:"The evaluator hasn't seen the interview, on purpose. It uses the preview like a newcomer and leaves the repository and the pull request alone." },
   { id:"e_eval_gl", from:"evaluator", to:"greenlight-app", cls:"none",
     label:"report, verbatim", carries:"findings, for the builder and the reviewer",
     cred:"None: lifted off the session's event stream",
-    note:"The builder fixes and re-pushes, at most two rounds. The report reaches the reviewer unedited. Advisory only." },
+    note:"The build agent fixes and re-pushes, at most twice. The report reaches the reviewer unedited. Advisory only." },
   { id:"e_hook", from:"app-repo", to:"deployd", cls:"none",
     label:"webhook: PR + merge", carries:"pull request and push events",
-    cred:"HMAC, checked before parsing; then deployd's own read-only token",
-    note:"The delivery is only a trigger. deployd re-reads everything from Forgejo: that the pushed commit is main's head and the merge commit of a pull request with a qualifying approval." },
+    cred:"A signed delivery, checked before parsing; then deployd's own read-only token",
+    note:"The delivery is only a trigger. deployd re-reads everything from Forgejo: that the pushed commit is main's head and the merge of a pull request with a qualifying approval." },
   { id:"e_deployd_preview", from:"deployd", to:"preview-box", cls:"scoped",
     label:"preview up / down", carries:"‹slug› ‹pr› ‹sha› up|down",
-    cred:"deployd's preview key, forced to preview-sync --ssh, from prod's IP only",
+    cred:"deployd's preview key, forced to a single command, accepted from prod only",
     note:"Open pull requests are served, closed and merged ones taken down. A newer head supersedes a queued one, so a stale delivery can only re-serve the current head." },
   { id:"e_repo_box", from:"app-repo", to:"preview-box", cls:"none",
     label:"anonymous clone", carries:"the pull request's exact commit",
-    cred:"None: public repo, anonymous git",
-    note:"The box pulls by commit id; nothing pushes to it. It strips .git, pb_hooks and pb_migrations and serves static files only." },
+    cred:"None: anonymous git",
+    note:"The box pulls by commit id; nothing pushes to it. It strips server-side code and migrations, swaps in the sign-in stand-ins, and serves static files only." },
   { id:"e_rev_box", from:"reviewer", to:"preview-box", cls:"human",
     label:"try the app", carries:"clicks",
     cred:"None: the preview is public by design",
-    note:"The reviewer uses the running thing before deciding. The diff says what changed; the preview says whether it works." },
+    note:"The reviewer uses the running thing before deciding, as either sample person. The diff says what changed; the preview says whether it works." },
   { id:"e_rev_gate", from:"reviewer", to:"app-repo", cls:"human", gate:true,
     label:"APPROVE + MERGE · THE GATE", carries:"the one human decision",
     cred:"The reviewer's own Forgejo account",
     note:"One approval, by someone other than the author, before the merge. Protection enforces it on the forge and deployd enforces it again on the merged commit. After this click nobody looks again." },
   { id:"e_deployd_prov", from:"deployd", to:"provision-app", cls:"scoped",
-    label:"first merge: provision", carries:"slug, reviewed sha, access mode",
-    cred:"deployd's key, forced to provision-app --ssh-provision-only",
-    note:"Only for an app with no host recorded yet, with a deliberate access mode in <code>spec.json</code>, a review-gated main and an intact identity layer. Never <code>--push-env</code>." },
+    label:"first merge: provision", carries:"slug, reviewed commit, access mode",
+    cred:"deployd's key, forced to provision-only",
+    note:"Only for an app with no host recorded yet, a deliberate access mode in <code>spec.json</code>, a review-gated main and an intact identity layer. It can never push runtime secrets." },
+  { id:"e_prov_grants", from:"provision-app", to:"id-admin", cls:"scoped",
+    label:"register · first admin", carries:"the app, its roles, and its builder as first admin",
+    cred:"The grants service's API, from prod, with a credential generated there",
+    note:"A sign-in app is registered with the grants service before it starts. The person who built it becomes its first admin through the same audited path as any other grant, once: a later run never gives back access someone has since revoked." },
   { id:"e_deployd_mark", from:"deployd", to:"gl-provisiond", cls:"scoped",
     label:"mark provisioned", carries:"the app's URL and access mode",
-    cred:"X-GL-Deploy-Secret: refused everywhere else, and never equal to the wizard's",
-    note:"A mark that fails is kept on disk and landed before that app's next deploy." },
+    cred:"deployd's own secret: refused everywhere else, and never the build page's",
+    note:"A mark that fails is kept and landed before that app's next deploy." },
   { id:"e_deployd_www", from:"deployd", to:"static-files", cls:"scoped",
     label:"rsync public site", carries:"static files",
-    cred:"gl-deploy key forced to deployd-lane www, then www-deploy-jail",
-    note:"<code>deployd-lane</code> admits only a provisioned app recorded under <code>GREENLIGHT_DOMAIN</code>, so deployd cannot touch Sol's own apps." },
+    cred:"deployd's key, forced to the write-only static jail",
+    note:"The lane admits only a provisioned app under <code>GREENLIGHT_DOMAIN</code>, so deployd cannot touch Sol's own apps." },
   { id:"e_deployd_pb", from:"deployd", to:"pb-jails", cls:"scoped",
-    label:"rsync hooks + migrations", carries:"pb_hooks/ + pb_migrations/",
-    cred:"gl-deploy key forced to deployd-lane pb, then pb-deploy-jail ‹slug›",
+    label:"rsync hooks + migrations", carries:"server-side code and migrations",
+    cred:"deployd's key, forced to that app's write-only lane",
     note:"Each app's lane is pinned to its own directory and is write-only: it can add behaviour but never read stored data back." },
-  { id:"e_shelf", from:"deployd", to:"greenlight-app", cls:"none", thin:true,
-    label:"shelf refresh", carries:"an empty POST",
-    cred:"None: loopback, no data",
-    note:"So a new app is on the shelf when its site is up. Best effort; a failure is logged and changes nothing." },
+  { id:"e_deployd_connect", from:"deployd", to:"gl-connectd", cls:"scoped",
+    label:"approved connectors", carries:"the connectors in the merged spec.json",
+    cred:"Loopback, from deployd only, after a verified merge",
+    note:"The reviewed spec is the limit on what an app can read. Narrowing or removing a connector disconnects the accounts connected under the old approval." },
+  { id:"e_shelf", from:"deployd", to:"greenlight-app", cls:"none",
+    label:"release status · shelf", carries:"going live / live / did not go live, and a nudge to rebuild the shelf",
+    cred:"None: loopback, no secrets",
+    note:"The builder's page follows the release after the merge: \"going live\", then a link once it is live, or a plain reason if it did not go live. The app is on the shelf as soon as its site is up." },
+  { id:"e_retry", from:"greenlight-app", to:"deployd", cls:"none", thin:true, bow:-22,
+    label:"try again", carries:"the app's name",
+    cred:"None: loopback, builder only",
+    note:"Offered when delivery failed, not when deployd refused. deployd accepts it only if the failed commit is still main's head, and runs it through every check again." },
   { id:"e_migrate", from:"pb-migrate", to:"pb-jails", cls:"none",
     label:"snapshot · apply · health", carries:"schema changes",
-    cred:"Local to the box (root-owned watcher)",
-    note:"Backup before every touch, one migration at a time, failures quarantined so the app keeps its previous schema." },
+    cred:"Local to the box",
+    note:"Snapshot before every change, one migration at a time, failures set aside so the app keeps its previous schema." },
   { id:"e_visit", from:"visitor", to:"caddy", cls:"none",
     label:"HTTPS", carries:"requests to ‹slug›.greenlit.page",
     cred:"None at the door; identity comes from Keycloak",
-    note:"Caddy is the only public listener; each request is routed to one app's folder or loopback port." },
+    note:"Caddy is the only public listener; each request is routed to one app's folder or its PocketBase." },
   { id:"e_caddy_static", from:"caddy", to:"static-files", cls:"none", thin:true,
     label:"serve files", carries:"the public site", cred:"Local read",
     note:"Static content is read straight from the app's folder." },
   { id:"e_caddy_pb", from:"caddy", to:"pb-jails", cls:"none", thin:true,
     label:"proxy /api", carries:"API traffic", cred:"Loopback proxy",
-    note:"Data apps' API traffic goes to 127.0.0.1:‹port›. Instances are unreachable except through here." },
+    note:"Each data app's API traffic goes to its own PocketBase, unreachable except through here. Its admin console, <code>/_/</code>, also needs a Keycloak <code>superuser</code> grant before the request gets through." },
   { id:"e_caddy_kc", from:"caddy", to:"keycloak", cls:"none", thin:true,
     label:"id.greenlit.page", carries:"the sign-in page", cred:"Loopback proxy",
-    note:"The visitor signs in here once. Keycloak's admin API is not routed: it is loopback-only." },
+    note:"The visitor signs in here once. Keycloak's admin interface is not routed to the internet." },
   { id:"e_app_oidc", from:"pb-jails", to:"keycloak", cls:"scoped",
-    label:"OIDC code flow", carries:"authorisation code, then tokens",
+    label:"redirect sign-in", carries:"authorisation code, then tokens",
     cred:"The app's own OIDC client secret, generated on prod",
-    note:"A person without a grant for this app is refused a code, so the app never sees them. The role claim sets <code>users.role</code> on every login." },
+    note:"The app sends the visitor to Keycloak and takes them back. Someone without a grant for this app is refused, so the app never sees them. The role in Keycloak's answer sets the person's role in the app on every login." },
+  { id:"e_app_connect", from:"pb-jails", to:"gl-connectd", cls:"none",
+    label:"named read", carries:"\"this operation, for this person\"",
+    cred:"None to steal: the service asks the kernel which app is calling",
+    note:"An app names an operation and fills in its arguments; gl-connectd checks it against that app's approval and makes the request itself. The app gets the answer, never the token." },
+  { id:"e_connect_gmail", from:"gl-connectd", to:"gmail", cls:"scoped",
+    label:"read-only API call", carries:"the approved read, e.g. message headers",
+    cred:"The person's own token, held only by gl-connectd, at the scope the reviewer approved",
+    note:"One log line per call: app, person, operation, outcome." },
   { id:"e_prov_oidc", from:"provision-app", to:"keycloak", cls:"scoped",
     label:"register client", carries:"the app's OIDC client",
     cred:"Keycloak admin credential, on prod only",
-    note:"Client registration is a provisioning act. The secret goes straight into the app's env on prod; the wizard never holds an identity credential." },
+    note:"Client registration is a provisioning act. The secret goes straight into the app's environment on prod; the build page never holds an identity credential." },
   { id:"e_grants", from:"id-admin", to:"keycloak", cls:"scoped",
     label:"mirror grants", carries:"who may use which app",
-    cred:"The grants service's service-account secret, generated on prod",
+    cred:"The grants service's own credential, generated on prod",
     note:"The grant table is the truth and the realm a cache of it; <code>reconcile</code> repairs any difference." },
   { id:"e_rev_grant", from:"reviewer", to:"id-admin", cls:"human", aux:true,
     label:"grant access", carries:"a person, an app, a role",
     cred:"An admin's own login, through Keycloak",
-    note:"App-level admin is a granted role too. PocketBase superusers stay the break-glass lane, with no OIDC mapping." },
+    note:"App admin is a granted role too, and an app's admins can manage its access. A PocketBase superuser stays the break-glass lane." },
   { id:"e_super", from:"provision-app", to:"superuser-files", cls:"none", thin:true,
     label:"generate + upsert", carries:"superuser password (never leaves the box)",
     cred:"Root, locally",
     note:"Generated on prod, re-applied every run, readable by root only." },
   { id:"e_provision_lane", from:"platform-cli", to:"provision-app", cls:"scoped", aux:true,
-    label:"pb-provision (jailed)", carries:"provision / repair / deploy-key / push-env",
-    cred:"Laptop SSH key forced to provision-app --ssh",
-    note:"Not a shell. authorized_keys forces the command; the flag set is the entire attack surface of this lane." },
+    label:"provision (jailed)", carries:"provision / repair / deploy key / push env",
+    cred:"The operator's key, forced to one command on prod",
+    note:"Not a shell. The forced command's own flags are the entire surface of this lane." },
   { id:"e_sudo", from:"ssh-lanes", to:"provision-app", cls:"human", aux:true,
-    label:"ssh -t prod 'sudo …'", carries:"root-level maintenance",
-    cred:"Interactive shell as sol + sudo password (root login itself disabled)",
-    note:"Bootstrap, the Forgejo installers, moving or removing an app, break-glass. Gated on a password only Sol can type." },
+    label:"sudo, by hand", carries:"root-level maintenance",
+    cred:"An ordinary shell plus a password only the operator can type (root login disabled)",
+    note:"Setting up the box, Forgejo's installers, moving or removing an app, break-glass." },
   { id:"e_owner_push", from:"platform-cli", to:"platform-repos", cls:"human", aux:true,
     label:"push / pull request", carries:"platform source",
-    cred:"Sol's own GitHub account",
-    note:"<code>greenlight</code> and <code>platform</code> take a push to main. <code>id-admin</code> and this page need a reviewed pull request that someone other than Sol authored." },
+    cred:"The maintainer's own GitHub account",
+    note:"<code>id-admin</code> needs a reviewed pull request that someone other than its author approves. The other platform repos, this page included, take the maintainer's merges directly." },
   { id:"e_gh_deploy", from:"platform-repos", to:"github-pipeline", cls:"none",
     label:"main → deploy.yml", carries:"the checkout",
-    cred:"GitHub-internal (secrets: inherit at run time)",
+    cred:"GitHub-internal; secrets resolved at run time",
     note:"Each repo's deploy.yml is a short caller of <code>sol-apps/workflows</code>." },
   { id:"e_gh_www", from:"github-pipeline", to:"static-files", cls:"scoped",
     label:"rsync public site", carries:"static files",
-    cred:"SERVER_SSH_KEY (the org key, or the wizard's own), forced to write-only rrsync",
-    note:"The same write-only jail deployd uses, entered by a different key. The org key's forced command, <code>owner-lane</code>, belongs to Sol's side of the box." },
+    cred:"A deploy key forced on prod to the write-only static jail",
+    note:"The same write-only jail deployd uses, entered by a different key." },
   { id:"e_gh_pb", from:"github-pipeline", to:"pb-jails", cls:"scoped",
-    label:"rsync hooks", carries:"pb_hooks/ + pb_migrations/",
-    cred:"Per-app PB_HOOKS_SSH_KEY, forced to pb-deploy-jail ‹slug›",
-    note:"On id-admin it lives in the main-only <code>prod</code> environment, which a branch run cannot enter. On the private wizard repo, which only Sol can write to, it is a repo secret." },
+    label:"rsync hooks", carries:"server-side code and migrations",
+    cred:"A per-app key, forced to that app's write-only lane",
+    note:"For id-admin it lives in a main-only environment, which a branch run cannot enter." },
   { id:"e_schema", from:"pb-dev", to:"platform-repos", cls:"human", aux:true,
-    label:"commit pb_migrations", carries:"recorded schema changes",
+    label:"commit migrations", carries:"recorded schema changes",
     cred:"The same push or pull request as any other change",
     note:"For the platform's own apps. Greenlight's apps get theirs from the agent, in the pull request." },
 ];
 
 const FLOWS = {
   build: {
-    title:"NEW APP · Greenlight on Forgejo, end to end",
-    intro:"The governed path, proved end to end with <code>forge-proof</code> on 2026-10-10: a sentence in the wizard, an agent's pull request, one human approval, and a live app at ‹slug›.greenlit.page, with no manual deploy step anywhere. Nothing exists on the server until the merge.",
+    title:"NEW APP · idea to live, end to end",
+    intro:"The governed path: a sentence on the build page, an agent's pull request, one human approval, and a live app at ‹slug›.greenlit.page, with no manual deploy step anywhere. Nothing exists on the server until the merge.",
     steps:[
-      ["e_build_start","A builder opens the wizard and describes the app."],
-      ["e_gl_provisiond","The wizard asks gl-provisiond for the repo. It holds no Forgejo token of its own."],
-      ["e_provisiond_repo","gl-provisiond creates sol-apps/‹slug› from the template and protects main before anything can write to it. No topic, no website, nothing on the server: an abandoned draft leaves one empty repo."],
-      ["e_gl_agent","The wizard starts a build-agent session with the spec and a kickoff that says: the merge ships."],
-      ["e_agent_repo","The agent clones, builds, and opens a WIP pull request by AGit push. It cannot merge, approve or push a branch."],
-      ["e_agent_eval","A fresh-context evaluator tries the running app as a newcomer would."],
-      ["e_eval_gl","Its report goes to the wizard verbatim. The builder fixes, re-pushes, and drops WIP."],
-      ["e_deployd_preview","deployd sees the pull request event and tells the dev box to serve its head."],
-      ["e_repo_box","The box clones the exact commit anonymously and serves it as static files. No secrets, no execution."],
+      ["e_build_start","A builder signs in, opens the build page and describes the tool."],
+      ["e_gl_provisiond","The build page asks gl-provisiond for the repo. It holds no Forgejo token of its own."],
+      ["e_provisiond_repo","gl-provisiond creates sol-apps/‹slug› from the template and protects main before anything can write to it. Nothing on the server yet: an abandoned draft leaves one empty repo."],
+      ["e_gl_agent","The build page starts an agent session. The agent interviews the builder and sketches a working mockup as they answer."],
+      ["e_agent_repo","The agent writes the app, self-tests it, and opens a draft pull request by AGit push. It cannot merge, approve or push a branch."],
+      ["e_deployd_preview","deployd sees the pull request and tells the dev box to serve its head."],
+      ["e_repo_box","The box clones the exact commit anonymously and serves it as static files, with a pretend sign-in. No secrets, no execution."],
+      ["e_agent_eval","A fresh-context evaluator uses the preview as a newcomer would."],
+      ["e_eval_gl","Its report goes to the build page verbatim. The agent fixes, re-pushes, and marks the pull request ready."],
       ["e_rev_box","The reviewer tries the running app at preview.greenlit.page."],
       ["e_rev_gate","THE GATE. One human approves and merges. This click IS the deploy: everything after it is automatic."],
       ["e_hook","The merge reaches deployd, which trusts nothing it is told: it re-reads the merge, the approval, the archive and the identity files from Forgejo itself."],
-      ["e_deployd_prov","First merge only: deployd provisions the app over its own forced-command key. Prod generates its own superuser password."],
-      ["e_prov_oidc","provision-app registers the app as an OIDC client of Keycloak and writes the secret into the app's env on prod."],
+      ["e_deployd_prov","First merge only: deployd provisions the app over its own forced-command key. Prod generates the app's own superuser password."],
+      ["e_prov_oidc","provision-app registers the app with Keycloak and writes its client secret into the app's environment on prod."],
+      ["e_prov_grants","The app is registered with the grants service, and its builder becomes its first admin."],
       ["e_deployd_mark","deployd has gl-provisiond mark the repo: the website, then the solhann-app topic, last."],
       ["e_deployd_www","The public site rsyncs through the write-only jail."],
       ["e_deployd_pb","Server-side code and migrations rsync through the app's own lane."],
-      ["e_shelf","deployd nudges the wizard, so the app is on the shelf as soon as it is up."],
-      ["e_visit","Live. Visitors reach the app at ‹slug›.greenlit.page through Caddy."],
+      ["e_shelf","The builder's page says it's live, with a link, and the app appears on the shelf."],
+      ["e_visit","Visitors with a grant reach the app at ‹slug›.greenlit.page through Caddy."],
     ]},
   change: {
     title:"CHANGE AN EXISTING APP · same gate",
-    intro:"Editing goes through the identical pipeline as creating. The entry point is the app's overlay on the shelf, which opens <code>build.html?change=‹slug›</code>. You cannot merge your own pull request on a gated app, so a change always comes from the bot.",
+    intro:"Changing an app goes through the same pipeline as creating one, from <code>build.html?change=‹slug›</code>. Nobody can merge their own pull request on an app, so a change always comes from the bot.",
     steps:[
-      ["e_build_start","A builder requests a change from the app's shelf overlay."],
+      ["e_build_start","A builder asks for a change to an app."],
       ["e_gl_agent","The agent session starts against the EXISTING repo; spec.json updates travel in the same pull request as the code."],
       ["e_agent_repo","The agent opens its pull request by AGit push, as the bot."],
-      ["e_agent_eval","The evaluator tries the changed app with fresh eyes."],
       ["e_deployd_preview","deployd brings the changed app up on the dev box."],
+      ["e_agent_eval","The evaluator tries the changed app with fresh eyes."],
       ["e_rev_box","The reviewer uses the changed app before deciding."],
-      ["e_rev_gate","THE GATE, again, the same one. Approving the change merges it, and merging it puts it live."],
-      ["e_hook","deployd re-verifies the merge. The app already has a host, so there is no provisioning hop."],
-      ["e_deployd_www","Public site updates through the jail."],
+      ["e_rev_gate","THE GATE, the same one. Approving the change merges it, and merging it puts it live."],
+      ["e_hook","deployd re-verifies the merge. The app already has a host, so there is no provisioning step."],
+      ["e_deployd_www","The public site updates through the jail."],
       ["e_deployd_pb","Server-side code updates through the app's own lane."],
+      ["e_shelf","The build page shows the release going live, or why it did not."],
+      ["e_retry","If delivery failed, the builder can press Try again once the problem is fixed. deployd runs every check again."],
     ]},
   access: {
     title:"ACCESS · who may open an app",
-    intro:"One login for the platform, and per-app access as a grant. The identity provider refuses a code to anyone without one, so an ungranted person never reaches the app.",
+    intro:"One login for the platform, and access to each app as a grant. Keycloak refuses a sign-in to anyone without one, so an ungranted person never reaches the app.",
     steps:[
       ["e_rev_grant","An admin grants a person access to an app, optionally as its admin, in id-admin."],
-      ["e_grants","id-admin mirrors the grant into the Keycloak realm."],
-      ["e_visit","The visitor opens the app."],
+      ["e_grants","id-admin mirrors the grant into Keycloak."],
+      ["e_visit","The person opens the app."],
       ["e_caddy_kc","The app sends them to id.greenlit.page to sign in, once for every app."],
-      ["e_app_oidc","Keycloak issues a code only if they hold a grant for this app. The app's role is set from the claim on every login."],
+      ["e_app_oidc","Keycloak lets them back in only if they hold a grant for this app, and tells the app their role."],
+    ]},
+  connect: {
+    title:"CONNECTORS · an app reads someone's Gmail",
+    intro:"An app can use a person's own account elsewhere, read-only, within what a reviewer approved. The token stays in one service on prod; the app, its repo and the agent never see it.",
+    steps:[
+      ["e_rev_gate","The reviewer approves a pull request whose spec.json asks for a connector, shown to them in plain words."],
+      ["e_deployd_connect","After verifying the merge, deployd records which connectors this app may use. Nothing else can record that."],
+      ["e_app_connect","The person connects their Gmail from inside the app, once. Later the app asks gl-connectd for a named read, for that person."],
+      ["e_connect_gmail","gl-connectd checks the call against the approval and makes the read itself, with the person's own token."],
     ]},
   schema: {
     title:"SCHEMA CHANGE · migrations only",
@@ -622,16 +671,16 @@ const FLOWS = {
       ["e_rev_gate","Through the gate like any code change."],
       ["e_hook","deployd verifies the merge."],
       ["e_deployd_pb","Migrations travel the write-only server-side lane, alongside hooks."],
-      ["e_migrate","On the box: stop, snapshot, apply one at a time, quarantine failures, health-check. A bad migration steps aside; the app keeps running on the schema that worked."],
+      ["e_migrate","On the box: stop, snapshot, apply one at a time, set failures aside, health-check. A bad migration steps aside; the app keeps running on the schema that worked."],
     ]},
   platform: {
-    title:"PLATFORM · how the wizard and id-admin ship",
-    intro:"The platform's own repos stay on GitHub and still ship through the GitHub pipeline. This is the path this page itself takes.",
+    title:"PLATFORM · how the build page and id-admin ship",
+    intro:"The platform's own repos stay on GitHub and ship through the GitHub pipeline. This is the path this page itself takes.",
     steps:[
-      ["e_owner_push","Sol pushes the wizard or the platform to main; id-admin and this page need a reviewed pull request."],
+      ["e_owner_push","The maintainer merges a change to the build page or the platform; id-admin needs a reviewed pull request."],
       ["e_gh_deploy","Main fires deploy.yml, which calls the shared workflow."],
       ["e_gh_www","The public site rsyncs through the jail."],
-      ["e_gh_pb","Hooks and migrations go through the app's own lane, with a key only a main run can read."],
+      ["e_gh_pb","Server-side code and migrations go through the app's own lane, with a key only a main run can read."],
     ]},
 };
 
@@ -639,23 +688,25 @@ const overview = () => `
 <h2>The Greenlight pipeline</h2>
 <div class="sub">how an idea becomes a live app, with one human gate</div>
 <div class="bd">
-<p>This map is the whole system: ${laptopHidden?"two machines":"three machines"}, two forges, and the lines between them. <b>Every line is labelled with the credential that authorises it</b> and coloured by how dangerous that credential is: hover any of them.</p>
-<p>Greenlight's apps live on <b>Forgejo</b> at git.greenlit.page, on the prod box itself, because the platform has to be able to stand on a customer's own hardware. The platform's own repos stay on GitHub.</p>
-<p>The shape is a loop: <span class="mark">the wizard is an app on the prod box it deploys to</span>. A builder talks to it, an agent opens a pull request, an evaluator tries it, a human approves, and that merge IS the deploy.</p>
-<p>Forgejo cannot hold the gate alone: an instance admin can merge past a required review and any job can forge a status check. So there is <b>no CI runner and no secret in Forgejo at all</b>, and <span class="mark">deployd re-verifies every merge itself</span> before anything reaches prod.</p>
+<p><b>Greenlight is a no-code platform for internal tools.</b> Someone describes a tool, an AI agent builds it as a pull request, a person approves it, and merging puts it live on its own subdomain with its own database. The platform is built to be handed to an organisation and run on its own hardware; greenlit.page is the reference instance.</p>
+<p><button class="btn primary" data-goflow="build">&#x25B6; follow a new app from idea to live</button></p>
+<p>This map is the whole system: ${laptopHidden?"two machines":"three machines"}, two forges, and the lines between them. <b>Every line is labelled with the credential that authorises it</b> and coloured by how dangerous that credential is. Hover a line, or click any box.</p>
+<p>The shape is a loop: <span class="mark">the build page is an app on the box it deploys to</span>. A builder talks to it, an agent opens a pull request, an evaluator tries it, a human approves, and that merge IS the deploy.</p>
+<p>Apps live on <b>Forgejo</b>, on the prod box itself. Forgejo cannot hold the gate alone (an instance admin can merge past a required review), so it has <b>no CI runner and no secrets at all</b>, and <span class="mark">deployd re-verifies every merge itself</span> before anything reaches prod.</p>
 <p>Six invariants hold it up:</p>
 <ul>
 <li><b>Merging is deploying, and the review is the only gate.</b> Held twice: branch protection on the forge, and deployd on the merged commit.</li>
-<li><b>The bot can open a pull request and nothing else.</b> No repo permission; it opens pull requests by AGit push.</li>
-<li><b>The org-owner credential exists in one place:</b> gl-provisiond, on prod. Never in the wizard.</li>
+<li><b>The bot can open a pull request and nothing else.</b> It has no repo permission.</li>
+<li><b>The org-owner credential exists in one place:</b> gl-provisiond, on prod. Never in the build page.</li>
 <li><b>Nothing that can write to prod is reachable from an app repo.</b> Forgejo stores no secret; deployd's keys live on prod.</li>
-<li><b>Repo at draft, prod resources at the first reviewed merge.</b> The <code>solhann-app</code> topic means provisioning finished.</li>
-<li><b>The SSH lanes stay write-only.</b> Nothing prod generates is ever read back.</li>
+<li><b>Repo at draft, prod resources at the first reviewed merge.</b> An abandoned idea leaves one empty repo.</li>
+<li><b>The lanes into prod are write-only.</b> Nothing prod generates is ever read back.</li>
 </ul>
+<p>Around them: <b>one login</b> (Keycloak) for every app, the build page and each app's admin console, with access as a grant; <b>connectors</b> that let an app read a person's own Gmail without ever holding the token; <b>previews</b> anyone can try with a pretend sign-in; and <b>spending caps</b> on every build.</p>
 ${laptopHidden
-  ? `<p>One path reaches a Greenlight app in this view: a <b>reviewed merge</b>, through deployd. Sol's laptop is hidden, and with it the lanes only a person at that keyboard can use: the <b>platform push</b> to GitHub and the <b>sudo lane</b>. They still exist; they are simply not drawn.</p>`
-  : `<p>Three paths reach prod, from most to least governed: a <b>reviewed merge</b> through deployd (the only one for a Greenlight app), Sol's <b>platform push</b> to GitHub for the wizard and the platform, and Sol's <b>sudo lane</b> (interactive, password-gated).</p>`}
-<p class="sub" style="margin-top:14px">&#x25B6; trace a flow from the top bar, or click anything on the map.</p>
+  ? `<p>One path reaches a Greenlight app in this view: a <b>reviewed merge</b>, through deployd. The operator's laptop is hidden, and with it the lanes only a person at that keyboard can use: the <b>platform push</b> to GitHub and the <b>sudo lane</b>. They still exist; they are simply not drawn.</p>`
+  : `<p>Three paths reach prod, from most to least governed: a <b>reviewed merge</b> through deployd (the only one for a Greenlight app), the maintainer's <b>platform push</b> to GitHub for the build page and the platform, and the operator's <b>sudo lane</b> (interactive, password-gated).</p>`}
+<p class="sub" style="margin-top:14px">Drawn from the platform's own docs, December 2026.</p>
 </div>`;
 
 /* ===================== geometry ===================== */
@@ -944,7 +995,7 @@ function edgesOf(nid){ return EDGES.filter(e=>e.from===nid||e.to===nid); }
 function select(type,id){
   if(trace.on) stopTrace();
   sel = {type, id, tab: sel.tab||"what"};
-  // A selection is addressable: #n/provisioner, #e/e_provisioner_env. replaceState
+  // A selection is addressable: #n/deployd, #e/e_hook. replaceState
   // rather than push, so inspecting ten boxes does not bury the back button.
   try{ history.replaceState(null,"", type ? `#${type==="node"?"n":"e"}/${id}` : location.pathname+location.search); }catch(_){}
   for(const n of NODES){ const on = type==="node"&&id===n.id;
@@ -1105,6 +1156,8 @@ function stopTrace(){
   panel.innerHTML = overview();
 }
 document.querySelectorAll("[data-flow]").forEach(b=>b.onclick=()=>startTrace(b.dataset.flow));
+// The overview's own "follow a new app" button is rebuilt with the panel, so it is caught here.
+panel.addEventListener("click",ev=>{ const b=ev.target.closest("[data-goflow]"); if(b) startTrace(b.dataset.goflow); });
 document.getElementById("resetBtn").onclick=()=>{ stopTrace(); select(null); viewTouched=false; fit(); };
 document.getElementById("resetBtn").title="Clear the selection and refit the map. Leaves the laptop toggle alone.";
 // Without this a rotated phone keeps the portrait framing forever.
